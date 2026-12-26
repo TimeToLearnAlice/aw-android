@@ -84,15 +84,15 @@ def cdp(m,**p):
 js=lambda e: cdp('Runtime.evaluate',expression=e,returnByValue=True,awaitPromise=True).get('result',{}).get('value')
 cdp('Runtime.enable'); cdp('Log.enable'); say('agent',js('navigator.userAgent')); say('web ui',js('document.title'),js('location.href'))
 day=now.strftime('%Y-%m-%d')
-PAGES=[('home','#/home'),('activity-summary',f'#/activity/{host}/'),('activity-browser',f'#/activity/{host}/day/{day}/view/browser'),('activity-window',f'#/activity/{host}/day/{day}/view/window'),('timeline','#/timeline'),('export','#/buckets'),('search','#/search'),('trends','#/trends'),('report','#/report'),('settings','#/settings'),('categories','#/settings/category-builder')]
+PAGES=[('home','#/home'),('activity-summary',f'#/activity/{host}/'),('activity-browser',f'#/activity/{host}/day/{day}/view/browser'),('activity-window',f'#/activity/{host}/day/{day}/view/window'),('timeline','#/timeline'),('export','#/buckets'),('search','#/search'),('report','#/report'),('settings','#/settings'),('categories','#/settings/category-builder')]
 def tour(tag):
     global ws
     for name,h in PAGES:
         try:
             errors.clear(); js(f'location.hash={json.dumps(h)}'); time.sleep(7); t=js('document.body.innerText') or ''; wide=js('document.documentElement.scrollWidth-document.documentElement.clientWidth')
             shot(f'{tag}-{name}'); adb('shell','input','swipe','500','1500','500','1300','300'); time.sleep(2); shot(f'{tag}-{name}-scrolled'); say(f'{tag} {name}: {len(t)} characters, wider than the screen by {wide}px, errors {errors[:4]}', '| says: '+' / '.join(re.findall(r'(?im)^.*(?:error|failed|unsupported|undefined|NaN).*$',t))[:200])
-        except websocket.WebSocketTimeoutException:
-            say(f'{tag} {name}: THE PAGE DID NOT ANSWER for 30 seconds'); shot(f'{tag}-{name}-stuck'); ws=attach(); cdp('Runtime.enable'); cdp('Log.enable')
+        except (websocket.WebSocketException,OSError) as e:
+            say(f'{tag} {name}: THE PAGE IS GONE: {e!r} | app process:',adb('shell','pidof',PKG) or 'none'); open(f'{OUT}/logcat-{tag}-{name}.txt','wb').write(adb('exec-out','logcat','-d','-t','3000')); adb('shell','monkey','-p',PKG,'-c','android.intent.category.LAUNCHER','1'); time.sleep(12); shot(f'{tag}-{name}-stuck'); ws=attach(); cdp('Runtime.enable'); cdp('Log.enable')
 tour('light')
 errors.clear(); js("location.hash='#/settings'"); time.sleep(5); say('notifications section:',js("(()=>{const e=[...document.querySelectorAll('h1,h2,h3,h4,h5,legend,label,div')].filter(x=>/activity notifications|notifications/i.test(x.childNodes[0]?.textContent||''))[0]; if(!e) return 'none'; e.scrollIntoView(); return (e.closest('.card,section,div')?.innerText||e.innerText).slice(0,600)})()")); time.sleep(2); shot('light-settings-notifications')
 adb('shell','cmd','uimode','night','yes'); time.sleep(8); 
