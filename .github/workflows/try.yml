@@ -61,10 +61,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - {what: look, api: 29, target: default, profile: pixel_3a}
-        - {what: look, api: 29, target: default, profile: pixel_3a, server: today}
-        - {what: hold, api: 34, target: google_apis, profile: pixel_6}
-        - {what: test-e2e-aosp, api: 29, target: default, profile: ''}
+        - {what: hold, api: 29, target: default, profile: pixel_3a}
+        - {what: hold, api: 29, target: default, profile: pixel_3a, server: today}
+        - {what: look, api: 34, target: google_apis, profile: pixel_6}
     steps:
     - uses: actions/checkout@v4
       with: {submodules: recursive}

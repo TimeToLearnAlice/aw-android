@@ -13,6 +13,8 @@ def api(p,data=None,method=None):
 say('android',adb('shell','getprop','ro.build.version.release'),'webview',re.findall(r'versionName=(\S+)',adb('shell','dumpsys','package','com.google.android.webview')+adb('shell','dumpsys','package','com.android.webview'))[:2])
 say(adb('install','-r','-g',sys.argv[2],t=180)); adb('shell','appops','set',PKG,'GET_USAGE_STATS','allow'); adb('logcat','-c')
 # first start: what a new user sees
+time.sleep(20)
+if re.search(r"isn't responding",adb('shell','uiautomator','dump','/sdcard/u.xml',t=90) and adb('shell','cat','/sdcard/u.xml')): adb('shell','input','keyevent','KEYCODE_BACK'); time.sleep(15)
 adb('shell','monkey','-p',PKG,'-c','android.intent.category.LAUNCHER','1'); time.sleep(12); shot('01-first-start')
 def ui(): adb('shell','uiautomator','dump','/sdcard/u.xml',t=90); return adb('shell','cat','/sdcard/u.xml')
 def tap(pattern):
@@ -21,7 +23,7 @@ def tap(pattern):
         if re.search(pattern,m[1],re.I): adb('shell','input','tap',str((int(m[2])+int(m[4]))//2),str((int(m[3])+int(m[5]))//2)); say('tapped',m[1]); return True
     say('not found:',pattern,'| on screen:',[t for t in re.findall(r'text="([^"]+)"',x)][:25]); return False
 for i in range(8):
-    if not tap(r'^(next|continue|get started|done|finish|skip|start|allow|got it|open activitywatch|not now|later)$'): break
+    if not tap(r'^(next|continue|get started|done|finish|skip|start|allow|wait|got it|open activitywatch|not now|later)$'): break
     time.sleep(4); shot(f'02-onboarding-{i+1}')
 adb('forward','tcp:15600','tcp:5600')
 for _ in range(60):
