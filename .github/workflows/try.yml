@@ -15,6 +15,7 @@ jobs:
     name: Server and web interface (${{ matrix.server }})
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         server: [new, today]
     steps:
@@ -23,7 +24,7 @@ jobs:
     - name: Take the server that the app has today
       if: matrix.server == 'today'
       run: |
-        git -C aw-server-rust fetch -q origin 67432e664dfc89c6b5a94899995db54511b3fd0a
+        git -C aw-server-rust fetch -q --no-recurse-submodules origin 67432e664dfc89c6b5a94899995db54511b3fd0a
         git -C aw-server-rust checkout -q 67432e664dfc89c6b5a94899995db54511b3fd0a
         git -C aw-server-rust submodule update --init --recursive
     - run: git -C aw-server-rust log --oneline -1 && git -C aw-server-rust/aw-webui log --oneline -1
@@ -56,6 +57,7 @@ jobs:
   emulator:
     name: ${{ matrix.what }} (API ${{ matrix.api }}, server ${{ matrix.server || 'new' }})
     needs: [rust]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
