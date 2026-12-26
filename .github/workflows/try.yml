@@ -4,9 +4,6 @@ on:
     branches: [try-webui]
 permissions:
   contents: read
-concurrency:
-  group: try
-  cancel-in-progress: true
 env:
   NDK_VERSION: '28.2.13676358'
   JAVA_VERSION: '17'
@@ -64,13 +61,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - {what: look, api: 34, target: google_apis, profile: pixel_6}
         - {what: look, api: 29, target: default, profile: pixel_3a}
+        - {what: look, api: 29, target: default, profile: pixel_3a, server: today}
         - {what: hold, api: 34, target: google_apis, profile: pixel_6}
-        - {what: hold, api: 34, target: google_apis, profile: pixel_6, server: today}
         - {what: test-e2e-aosp, api: 29, target: default, profile: ''}
-        - {what: test-e2e-browser, api: 36, target: google_apis, profile: ''}
-        - {what: smoke, api: 29, target: default, profile: ''}
     steps:
     - uses: actions/checkout@v4
       with: {submodules: recursive}
