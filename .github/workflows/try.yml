@@ -1,0 +1,105 @@
+name: Try all together
+on:
+  push:
+    branches: [try-webui]
+permissions:
+  contents: read
+concurrency:
+  group: try
+  cancel-in-progress: true
+env:
+  NDK_VERSION: '28.2.13676358'
+  JAVA_VERSION: '17'
+jobs:
+  rust:
+    name: Server and web interface (${{ matrix.server }})
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        server: [new, today]
+    steps:
+    - uses: actions/checkout@v4
+      with: {submodules: recursive}
+    - name: Take the server that the app has today
+      if: matrix.server == 'today'
+      run: |
+        git -C aw-server-rust fetch -q origin 67432e664dfc89c6b5a94899995db54511b3fd0a
+        git -C aw-server-rust checkout -q 67432e664dfc89c6b5a94899995db54511b3fd0a
+        git -C aw-server-rust submodule update --init --recursive
+    - run: git -C aw-server-rust log --oneline -1 && git -C aw-server-rust/aw-webui log --oneline -1
+    - uses: actions/cache@v4
+      id: libs
+      with:
+        path: mobile/src/main/jniLibs/
+        key: jni-x64-webui-${{ matrix.server }}-389ea836
+    - uses: actions/setup-node@v4
+      if: steps.libs.outputs.cache-hit != 'true'
+      with: {node-version: 22}
+    - uses: android-actions/setup-android@v3
+      if: steps.libs.outputs.cache-hit != 'true'
+      with: {packages: platform-tools}
+    - uses: dtolnay/rust-toolchain@stable
+      if: steps.libs.outputs.cache-hit != 'true'
+    - name: Build
+      if: steps.libs.outputs.cache-hit != 'true'
+      run: |
+        set -e
+        sdkmanager "ndk;$NDK_VERSION" > /dev/null
+        export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/$NDK_VERSION" ON_ANDROID="-- --android"
+        make --directory=aw-server-rust/aw-webui build
+        cd aw-server-rust && ./install-ndk.sh && RUSTFLAGS="-C debuginfo=0 -Awarnings" ./compile-android.sh x86_64 && cd ..
+        mkdir -p mobile/src/main/jniLibs/x86_64
+        cp aw-server-rust/target/x86_64-linux-android/debug/libaw_{server,sync}.so mobile/src/main/jniLibs/x86_64/
+        ls -la mobile/src/main/jniLibs/x86_64
+    - uses: actions/upload-artifact@v4
+      with: {name: "jniLibs-${{ matrix.server }}", path: mobile/src/main/jniLibs/}
+  emulator:
+    name: ${{ matrix.what }} (API ${{ matrix.api }}, server ${{ matrix.server || 'new' }})
+    needs: [rust]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - {what: look, api: 34, target: google_apis, profile: pixel_6}
+        - {what: look, api: 29, target: default, profile: pixel_3a}
+        - {what: hold, api: 34, target: google_apis, profile: pixel_6}
+        - {what: hold, api: 34, target: google_apis, profile: pixel_6, server: today}
+        - {what: test-e2e-aosp, api: 29, target: default, profile: ''}
+        - {what: test-e2e-browser, api: 36, target: google_apis, profile: ''}
+        - {what: smoke, api: 29, target: default, profile: ''}
+    steps:
+    - uses: actions/checkout@v4
+      with: {submodules: recursive}
+    - uses: actions/download-artifact@v4
+      with: {name: "jniLibs-${{ matrix.server || 'new' }}", path: mobile/src/main/jniLibs/}
+    - uses: actions/setup-java@v4
+      with: {distribution: temurin, java-version: '17'}
+    - uses: android-actions/setup-android@v3
+      with: {packages: platform-tools}
+    - name: Prepare
+      run: |
+        set -e
+        sdkmanager "ndk;$NDK_VERSION" > /dev/null
+        echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/$NDK_VERSION" >> $GITHUB_ENV
+        mkdir -p ~/.gradle; printf 'systemProp.org.gradle.internal.repository.max.tentatives=6\nsystemProp.org.gradle.internal.repository.initial.backoff=5000\n' >> ~/.gradle/gradle.properties
+        sudo chmod 0666 /dev/kvm; ls -l /dev/kvm
+        pip install -q websocket-client
+        case "${{ matrix.what }}" in
+          look|hold) ./gradlew --console=plain -q :mobile:assembleStandardDebug;;
+          smoke) ./gradlew --console=plain -q :mobile:assembleStandardRelease -x lintVitalStandardRelease;;
+        esac
+    - name: Emulator
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: ${{ matrix.api }}
+        target: ${{ matrix.target }}
+        arch: x86_64
+        profile: ${{ matrix.profile }}
+        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save -memory 2048
+        disable-animations: true
+        script: bash look/run.sh ${{ matrix.what }}
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with: {name: "out-${{ matrix.what }}-${{ matrix.api }}-${{ matrix.server || 'new' }}", path: out/, if-no-files-found: ignore}
