@@ -72,7 +72,13 @@ if os.environ.get('UPGRADE'):
         except Exception: time.sleep(2)
     else: say('LOST: no server after the update'); open(f'{OUT}/logcat.txt','wb').write(adb('exec-out','logcat','-d')); sys.exit(1)
     after=have(); gone={k:len(set(v)-set(after.get(k,[]))) for k,v in before.items()}
-    say('after',{k:len(v) for k,v in after.items()},'| setting',api('settings/try-upgrade'),'| events that are gone or changed:',gone); say('LOST' if any(gone.values()) else 'KEPT EVERYTHING')
+    say('after',{k:len(v) for k,v in after.items()},'| setting',api('settings/try-upgrade'),'| events that are gone or changed:',gone)
+    # the event that is being recorded grows; everything else has to be the same
+    def grew(k,e): return any(a[0]==e[0] and a[2]==e[2] and a[1]>=e[1] for a in after.get(k,[]))
+    lost=[]
+    for k,v in before.items():
+        for e in set(v)-set(after.get(k,[])): say('changed',k,e,'| now',[a for a in after.get(k,[]) if a[0]==e[0]]); lost+=[] if grew(k,e) else [(k,e)]
+    say('LOST' if lost else 'KEPT EVERYTHING',lost)
     time.sleep(10)
 try: say('aw-notify setting:',json.dumps(api('settings/aw-notify')))
 except Exception as e: say('aw-notify setting:',e)

@@ -52,7 +52,7 @@ jobs:
     - uses: actions/upload-artifact@v4
       with: {name: "jniLibs-${{ matrix.server }}", path: mobile/src/main/jniLibs/}
   emulator:
-    name: ${{ matrix.what }} (API ${{ matrix.api }}, server ${{ matrix.server || 'new' }})
+    name: ${{ matrix.what }} (API ${{ matrix.api }}, server ${{ matrix.server || 'new' }}, ${{ matrix.n }})
     needs: [rust]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
@@ -61,14 +61,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - {what: look, api: 29, target: default, profile: pixel_3a}
-        - {what: look, api: 34, target: google_apis, profile: pixel_6}
-        - {what: upgrade, api: 29, target: default, profile: pixel_3a, server: today}
-        - {what: upgrade, api: 34, target: google_apis, profile: pixel_6, server: today}
-        - {what: hold, api: 29, target: default, profile: pixel_3a}
-        - {what: test-e2e-aosp, api: 29, target: default, profile: ''}
-        - {what: test-e2e-browser, api: 36, target: google_apis, profile: ''}
-        - {what: smoke, api: 29, target: default, profile: ''}
+        - {what: look, api: 29, target: default, profile: pixel_3a, server: new, n: 1}
+        - {what: look, api: 29, target: default, profile: pixel_3a, server: today, n: 1}
+        - {what: look, api: 29, target: default, profile: pixel_3a, server: new, n: 2}
+        - {what: look, api: 29, target: default, profile: pixel_3a, server: today, n: 2}
+        - {what: look, api: 29, target: default, profile: pixel_3a, server: new, n: 3}
+        - {what: look, api: 29, target: default, profile: pixel_3a, server: today, n: 3}
+        - {what: upgrade, api: 29, target: default, profile: pixel_3a, server: today, n: 1}
+        - {what: upgrade, api: 34, target: google_apis, profile: pixel_6, server: today, n: 1}
     steps:
     - uses: actions/checkout@v4
       with: {submodules: recursive}
@@ -111,4 +111,4 @@ jobs:
         script: bash look/run.sh ${{ matrix.what }}
     - uses: actions/upload-artifact@v4
       if: always()
-      with: {name: "out-${{ matrix.what }}-${{ matrix.api }}-${{ matrix.server || 'new' }}", path: out/, if-no-files-found: ignore}
+      with: {name: "out-${{ matrix.what }}-${{ matrix.api }}-${{ matrix.server || 'new' }}-${{ matrix.n }}", path: out/, if-no-files-found: ignore}
