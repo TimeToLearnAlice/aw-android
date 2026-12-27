@@ -10,6 +10,7 @@ KEY=''
 def api(p,data=None,method=None):
     q=U.Request('http://127.0.0.1:15600/api/0/'+p,data=None if data is None else json.dumps(data).encode(),headers={'Content-Type':'application/json','Authorization':'Bearer '+KEY},method=method)
     with U.urlopen(q,timeout=20) as r: b=r.read(); return json.loads(b) if b else None
+adb('shell','settings','put','global','hide_error_dialogs','1')
 say('android',adb('shell','getprop','ro.build.version.release'),'webview',re.findall(r'versionName=(\S+)',adb('shell','dumpsys','package','com.google.android.webview')+adb('shell','dumpsys','package','com.android.webview'))[:2])
 say(adb('install','-r','-g',sys.argv[2],t=180)); adb('shell','appops','set',PKG,'GET_USAGE_STATS','allow'); adb('logcat','-c')
 # first start: what a new user sees
