@@ -34,7 +34,7 @@ for _ in range(60):
 else: say('SERVER NOT REACHABLE'); shot('99-no-server'); open(f'{OUT}/logcat.txt','wb').write(adb('exec-out','logcat','-d')); sys.exit(1)
 KEY=(re.findall(r'(?m)^\s*api_key\s*=\s*["\'](.*?)["\']',adb('shell','run-as',PKG,'cat','files/config.toml')) or [''])[0]; say('key found',bool(KEY))
 B=api('buckets/'); say('buckets',{k:v['type'] for k,v in B.items()}); host=next((v['hostname'] for v in B.values() if v['type']=='currentwindow'),None) or api('info')['hostname']; say('host',host)
-now=D.datetime.now(D.timezone.utc); start=now-D.timedelta(hours=5)
+now=D.datetime.now(D.timezone.utc); start=max(now-D.timedelta(hours=5),(now-D.timedelta(hours=4)).replace(hour=4,minute=1,second=0))
 def put(bucket,typ,evs):
     if bucket not in B: say('new bucket',bucket); api(f'buckets/{bucket}',{'client':'aw-watcher-android','type':typ,'hostname':host},'POST')
     api(f'buckets/{bucket}/events',evs,'POST')
@@ -61,7 +61,7 @@ A=lambda app,pkg,cls='.MainActivity': {'app':app,'package':pkg,'classname':pkg+c
 W=next((k for k,v in B.items() if v['type']=='currentwindow' and k.startswith('aw-watcher-android')),'aw-watcher-android')
 put(W,'currentwindow',seq([(A('Chrome','com.android.chrome'),42),(A('WhatsApp','com.whatsapp'),18),(A('YouTube','com.google.android.youtube'),55),(A('Maps','com.google.android.apps.maps'),12),(A('Chrome','com.android.chrome'),35),(A('Gmail','com.google.android.gm'),21),(A('Spotify','com.spotify.music'),30),(A('Reddit','com.reddit.frontpage'),44)]))
 w=lambda u,t: {'url':u,'title':t,'browser':'Chrome','audible':False,'incognito':False}
-put('aw-watcher-android-web','web.tab.current',seq([(w('https://github.com/ActivityWatch/activitywatch/issues','Issues · ActivityWatch/activitywatch'),20),(w('https://en.wikipedia.org/wiki/Quantified_self','Quantified self - Wikipedia'),22),(w('https://news.ycombinator.com/','Hacker News'),35)]))
+put('aw-watcher-android-web','web.tab.current',seq([(w('github.com/ActivityWatch/activitywatch/issues','Issues · ActivityWatch/activitywatch'),20),(w('en.wikipedia.org/wiki/Quantified_self','Quantified self - Wikipedia'),22),(w('news.ycombinator.com/','Hacker News'),35)]))
 put('aw-watcher-android-unlock','os.lockscreen.unlocks',[{'timestamp':(start+D.timedelta(minutes=30*i)).isoformat(),'duration':0,'data':{}} for i in range(9)])
 if os.environ.get('UPGRADE'):
     # an app with a day of data gets the new version over it: is everything still there?
@@ -84,6 +84,20 @@ if os.environ.get('UPGRADE'):
     say('LOST' if lost else 'KEPT EVERYTHING',lost)
     if os.environ.get('ONLY'): open(f'{OUT}/logcat.txt','wb').write(adb('exec-out','logcat','-d')); sys.exit(0)
     time.sleep(10)
+if os.environ.get('CHROME'):
+    # the app's own web watcher with the real Chrome: is a visit recorded?
+    try:
+        adb('shell','settings','put','secure','enabled_accessibility_services',f'{PKG}/net.activitywatch.android.watcher.WebWatcher'); adb('shell','settings','put','secure','accessibility_enabled','1'); time.sleep(5)
+        go=lambda u: adb('shell','am','start','-a','android.intent.action.VIEW','-d',u,'com.android.chrome')
+        say('chrome',go('https://example.com/')); time.sleep(15)
+        for _ in range(4):
+            if not tap(r'^(use without an account|accept.*continue|no thanks|got it|not now|skip|continue)$'): break
+            time.sleep(6)
+        for u in ('https://example.com/','https://www.iana.org/help/example-domains'): go(u); time.sleep(25); shot('chrome-'+u.split('/')[2])
+        adb('shell','input','keyevent','KEYCODE_HOME'); time.sleep(8)
+        say('REAL VISITS',[(e['duration'],e['data']) for e in api('buckets/aw-watcher-android-web/events?limit=20') if e['timestamp']>now.isoformat()])
+    except Exception as e: say('chrome part failed',repr(e))
+    adb('shell','monkey','-p',PKG,'-c','android.intent.category.LAUNCHER','1'); time.sleep(8)
 try: say('aw-notify setting:',json.dumps(api('settings/aw-notify')))
 except Exception as e: say('aw-notify setting:',e)
 def attach():
@@ -106,14 +120,14 @@ def cdp(m,**p):
         elif r.get('id')==n: return r.get('result',r)
 js=lambda e: cdp('Runtime.evaluate',expression=e,returnByValue=True,awaitPromise=True).get('result',{}).get('value')
 cdp('Runtime.enable'); cdp('Log.enable'); say('agent',js('navigator.userAgent')); say('web ui',js('document.title'),js('location.href'))
-day=now.strftime('%Y-%m-%d')
+day=(now-D.timedelta(hours=4)).strftime('%Y-%m-%d')
 PAGES=[('home','#/home'),('activity-summary',f'#/activity/{host}/'),('activity-browser',f'#/activity/{host}/day/{day}/view/browser'),('activity-window',f'#/activity/{host}/day/{day}/view/window'),('timeline','#/timeline'),('export','#/buckets'),('search','#/search'),('report','#/report'),('settings','#/settings'),('categories','#/settings/category-builder')]
 def tour(tag):
     global ws
     for name,h in PAGES:
         try:
             errors.clear(); js(f'location.hash={json.dumps(h)}'); time.sleep(7); t=js('document.body.innerText') or ''; wide=js('document.documentElement.scrollWidth-document.documentElement.clientWidth')
-            shot(f'{tag}-{name}'); adb('shell','input','swipe','500','1500','500','1300','300'); time.sleep(2); shot(f'{tag}-{name}-scrolled'); say(f'{tag} {name}: {len(t)} characters, wider than the screen by {wide}px, errors {errors[:4]}', '| says: '+' / '.join(re.findall(r'(?im)^.*(?:error|failed|unsupported|undefined|NaN).*$',t))[:200])
+            shot(f'{tag}-{name}'); adb('shell','input','swipe','500','1500','500','1300','300'); time.sleep(2); shot(f'{tag}-{name}-scrolled'); name=='activity-browser' and say('BROWSER PAGE SAYS',re.sub(r'\s*\n\s*',' / ',t)[-1500:]); say(f'{tag} {name}: {len(t)} characters, wider than the screen by {wide}px, errors {errors[:4]}', '| says: '+' / '.join(re.findall(r'(?im)^.*(?:error|failed|unsupported|undefined|NaN).*$',t))[:200])
         except (websocket.WebSocketException,OSError) as e:
             say(f'{tag} {name}: THE PAGE IS GONE: {e!r} | app process:',adb('shell','pidof',PKG) or 'none'); open(f'{OUT}/logcat-{tag}-{name}.txt','wb').write(adb('exec-out','logcat','-d','-t','3000')); adb('shell','monkey','-p',PKG,'-c','android.intent.category.LAUNCHER','1'); time.sleep(12); shot(f'{tag}-{name}-stuck'); ws=attach(); cdp('Runtime.enable'); cdp('Log.enable')
 tour('light')

@@ -61,12 +61,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - {what: updates, api: 34, target: google_apis, profile: pixel_6, server: today, n: 1}
-        - {what: updates, api: 34, target: google_apis, profile: pixel_6, server: today, n: 2}
-        - {what: updates, api: 34, target: google_apis, profile: pixel_6, server: today, n: 3}
-        - {what: updates, api: 34, target: google_apis, profile: pixel_6, server: today, n: 4}
-        - {what: updates, api: 34, target: google_apis, profile: pixel_6, server: today, n: 5}
-        - {what: updates, api: 34, target: google_apis, profile: pixel_6, server: today, n: 6}
+        - {what: look, api: 34, target: google_apis, profile: pixel_6, server: new, n: 1}
+        - {what: look, api: 29, target: default, profile: pixel_3a, server: new, n: 1}
     steps:
     - uses: actions/checkout@v4
       with: {submodules: recursive}
