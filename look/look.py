@@ -9,7 +9,7 @@ def shot(n): open(f'{OUT}/{n}.png','wb').write(adb('exec-out','screencap','-p'))
 KEY=''
 def api(p,data=None,method=None):
     q=U.Request('http://127.0.0.1:15600/api/0/'+p,data=None if data is None else json.dumps(data).encode(),headers={'Content-Type':'application/json','Authorization':'Bearer '+KEY},method=method)
-    with U.urlopen(q,timeout=20) as r: b=r.read(); return json.loads(b) if b else None
+    with U.urlopen(q,timeout=90) as r: b=r.read(); return json.loads(b) if b else None
 adb('shell','settings','put','global','hide_error_dialogs','1')
 say('android',adb('shell','getprop','ro.build.version.release'),'webview',re.findall(r'versionName=(\S+)',adb('shell','dumpsys','package','com.google.android.webview')+adb('shell','dumpsys','package','com.android.webview'))[:2])
 say(adb('install','-r','-g',sys.argv[2],t=180)); adb('shell','appops','set',PKG,'GET_USAGE_STATS','allow'); adb('logcat','-c')
@@ -24,6 +24,7 @@ def tap(pattern):
         if re.search(pattern,m[1],re.I): adb('shell','input','tap',str((int(m[2])+int(m[4]))//2),str((int(m[3])+int(m[5]))//2)); say('tapped',m[1]); return True
     say('not found:',pattern,'| on screen:',[t for t in re.findall(r'text="([^"]+)"',x)][:25]); return False
 for i in range(8):
+    if i and PKG not in adb('shell','dumpsys','activity','activities').split('ResumedActivity',1)[-1][:300]: say('another app is in front'); break
     if not tap(r'^(next|continue|get started|done|finish|skip|start|allow|wait|got it|open activitywatch|not now|later)$'): break
     time.sleep(4); shot(f'02-onboarding-{i+1}')
 adb('forward','tcp:15600','tcp:5600')
@@ -77,9 +78,11 @@ if os.environ.get('UPGRADE'):
     # the event that is being recorded grows; everything else has to be the same
     def grew(k,e): return any(a[0]==e[0] and a[2]==e[2] and a[1]>=e[1] for a in after.get(k,[]))
     lost=[]
+    for k in ('aw-watcher-android',): say('all before',k,before.get(k)); say('all after',k,after.get(k))
     for k,v in before.items():
         for e in set(v)-set(after.get(k,[])): say('changed',k,e,'| now',[a for a in after.get(k,[]) if a[0]==e[0]]); lost+=[] if grew(k,e) else [(k,e)]
     say('LOST' if lost else 'KEPT EVERYTHING',lost)
+    if os.environ.get('ONLY'): open(f'{OUT}/logcat.txt','wb').write(adb('exec-out','logcat','-d')); sys.exit(0)
     time.sleep(10)
 try: say('aw-notify setting:',json.dumps(api('settings/aw-notify')))
 except Exception as e: say('aw-notify setting:',e)

@@ -61,15 +61,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - {what: upgrade, api: 34, target: google_apis, profile: pixel_6, server: today, n: 1}
-        - {what: upgrade, api: 34, target: google_apis, profile: pixel_6, server: today, n: 2}
+        - {what: updates, api: 34, target: google_apis, profile: pixel_6, server: today, n: 1}
+        - {what: updates, api: 34, target: google_apis, profile: pixel_6, server: today, n: 2}
+        - {what: updates, api: 34, target: google_apis, profile: pixel_6, server: today, n: 3}
+        - {what: updates, api: 34, target: google_apis, profile: pixel_6, server: today, n: 4}
+        - {what: updates, api: 34, target: google_apis, profile: pixel_6, server: today, n: 5}
+        - {what: updates, api: 34, target: google_apis, profile: pixel_6, server: today, n: 6}
     steps:
     - uses: actions/checkout@v4
       with: {submodules: recursive}
     - uses: actions/download-artifact@v4
       with: {name: "jniLibs-${{ matrix.server || 'new' }}", path: mobile/src/main/jniLibs/}
     - uses: actions/download-artifact@v4
-      if: matrix.what == 'upgrade'
+      if: matrix.what == 'updates'
       with: {name: jniLibs-new, path: /tmp/new/}
     - uses: actions/setup-java@v4
       with: {distribution: temurin, java-version: '17'}
@@ -85,7 +89,7 @@ jobs:
         pip install -q websocket-client
         case "${{ matrix.what }}" in
           look|hold) ./gradlew --console=plain -q :mobile:assembleStandardDebug;;
-          upgrade)
+          updates)
             APK=mobile/build/outputs/apk/standard/debug/mobile-standard-debug.apk
             ./gradlew --console=plain -q :mobile:assembleStandardDebug; cp $APK /tmp/old.apk
             rm -rf mobile/src/main/jniLibs; cp -r /tmp/new mobile/src/main/jniLibs
